@@ -36,21 +36,19 @@ New-AzPublicIpAddress -Name $publicIpAddressName -ResourceGroupName $resourceGro
 
 Write-Host "Creating a VM ..."
 # VM is created with a system-assigned managed identity
-$vmParams = @{
-    ResourceGroupName      = $resourceGroupName
-    Name                   = $vmName
-    Location               = $location
-    Image                  = $vmImage
-    Size                   = $vmSize
-    SubnetName             = $subnetName
-    VirtualNetworkName     = $virtualNetworkName
-    SecurityGroupName      = $networkSecurityGroupName
-    SshKeyName             = $sshKeyName
-    PublicIpAddressName    = $publicIpAddressName
-    Credential             = $cred
-    SystemAssignedIdentity = $true
-}
-New-AzVm @vmParams
+New-AzVm `
+-ResourceGroupName $resourceGroupName `
+-Name $vmName `
+-Location $location `
+-image $vmImage `
+-size $vmSize `
+-SubnetName $subnetName `
+-VirtualNetworkName $virtualNetworkName `
+-SecurityGroupName $networkSecurityGroupName `
+-SshKeyName $sshKeyName `
+-PublicIpAddressName $publicIpAddressName `
+-Credential $cred `
+-SystemAssignedIdentity
 
 Write-Host "Installing the TODO web app..."
 $Params = @{
@@ -71,8 +69,4 @@ $amaParams = @{
     VMName                 = $vmName
     Name                   = 'AzureMonitorLinuxAgent'
     Publisher              = 'Microsoft.Azure.Monitor'
-    ExtensionType          = 'AzureMonitorLinuxAgent'
-    TypeHandlerVersion     = '1.0'
-    EnableAutomaticUpgrade = $true
-}
-Set-AzVMExtension @amaParams
+    ExtensionType          =
