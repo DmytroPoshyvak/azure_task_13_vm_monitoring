@@ -1,4 +1,4 @@
-$location = "westus2" # any region that is available in your Azure subscription
+$location = "denmarkeast" # any region that is available in your Azure subscription
 $resourceGroupName = "mate-azure-task-13"
 $networkSecurityGroupName = "defaultnsg"
 $virtualNetworkName = "vnet"
@@ -6,12 +6,15 @@ $subnetName = "default"
 $vnetAddressPrefix = "10.0.0.0/16"
 $subnetAddressPrefix = "10.0.0.0/24"
 $sshKeyName = "linuxboxsshkey"
-$sshKeyPublicKey = Get-Content "~/.ssh/id_rsa.pub" 
+$sshKeyPublicKey = Get-Content "~/.ssh/id_rsa.pub"
 $publicIpAddressName = "linuxboxpip"
 $vmName = "matebox"
 $vmImage = "Ubuntu2204"
 $vmSize = "Standard_B1s"
-$dnsLabel = "matetask" + (Get-Random -Count 1) 
+$dnsLabel = "matetask" + (Get-Random -Minimum 100000 -Maximum 999999)
+
+# admin login and password for the VM (asked once)
+$cred = Get-Credential -Message "VM admin user and password"
 
 Write-Host "Creating a resource group $resourceGroupName ..."
 New-AzResourceGroup -Name $resourceGroupName -Location $location
@@ -29,20 +32,25 @@ Write-Host "Creating a SSH key ..."
 New-AzSshKey -Name $sshKeyName -ResourceGroupName $resourceGroupName -PublicKey $sshKeyPublicKey
 
 Write-Host "Creating a Public IP Address ..."
-New-AzPublicIpAddress -Name $publicIpAddressName -ResourceGroupName $resourceGroupName -Location $location -Sku Basic -AllocationMethod Dynamic -DomainNameLabel $dnsLabel
+New-AzPublicIpAddress -Name $publicIpAddressName -ResourceGroupName $resourceGroupName -Location $location -Sku Standard -AllocationMethod Static -DomainNameLabel $dnsLabel
 
 Write-Host "Creating a VM ..."
-# Update the VM deployment command to enable a system-assigned mannaged identity on it. 
-New-AzVm `
--ResourceGroupName $resourceGroupName `
--Name $vmName `
--Location $location `
--image $vmImage `
--size $vmSize `
--SubnetName $subnetName `
--VirtualNetworkName $virtualNetworkName `
--SecurityGroupName $networkSecurityGroupName `
--SshKeyName $sshKeyName  -PublicIpAddressName $publicIpAddressName
+# VM is created with a system-assigned managed identity
+$vmParams = @{
+    ResourceGroupName      = $resourceGroupName
+    Name                   = $vmName
+    Location               = $location
+    Image                  = $vmImage
+    Size                   = $vmSize
+    SubnetName             = $subnetName
+    VirtualNetworkName     = $virtualNetworkName
+    SecurityGroupName      = $networkSecurityGroupName
+    SshKeyName             = $sshKeyName
+    PublicIpAddressName    = $publicIpAddressName
+    Credential             = $cred
+    SystemAssignedIdentity = $true
+}
+New-AzVm @vmParams
 
 Write-Host "Installing the TODO web app..."
 $Params = @{
@@ -52,8 +60,19 @@ $Params = @{
     Publisher          = 'Microsoft.Azure.Extensions'
     ExtensionType      = 'CustomScript'
     TypeHandlerVersion = '2.1'
-    Settings          = @{fileUris = @('https://raw.githubusercontent.com/mate-academy/azure_task_13_vm_monitoring/main/install-app.sh'); commandToExecute = './install-app.sh'}
+    Settings           = @{fileUris = @('https://raw.githubusercontent.com/mate-academy/azure_task_13_vm_monitoring/main/install-app.sh'); commandToExecute = 'bash install-app.sh'}
 }
 Set-AzVMExtension @Params
 
-# Install Azure Monitor Agent VM extention -> 
+# Install Azure Monitor Agent VM extention ->
+Write-Host "Installing Azure Monitor Agent..."
+$amaParams = @{
+    ResourceGroupName      = $resourceGroupName
+    VMName                 = $vmName
+    Name                   = 'AzureMonitorLinuxAgent'
+    Publisher              = 'Microsoft.Azure.Monitor'
+    ExtensionType          = 'AzureMonitorLinuxAgent'
+    TypeHandlerVersion     = '1.0'
+    EnableAutomaticUpgrade = $true
+}
+Set-AzVMExtension @amaParams
