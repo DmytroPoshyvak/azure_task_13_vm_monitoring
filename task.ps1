@@ -69,4 +69,8 @@ $amaParams = @{
     VMName                 = $vmName
     Name                   = 'AzureMonitorLinuxAgent'
     Publisher              = 'Microsoft.Azure.Monitor'
-    ExtensionType          =
+    ExtensionType          = 'AzureMonitorLinuxAgent'
+    TypeHandlerVersion     = '1.0'
+    EnableAutomaticUpgrade = $true
+}
+Set-AzVMExtension @amaParams
